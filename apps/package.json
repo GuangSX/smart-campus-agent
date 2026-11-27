@@ -1,0 +1,27 @@
+{
+  "name": "smart-campus-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "智慧校园智能体：Next.js 工作台 + Express/Prisma 业务 API + DeepSeek 工具调用",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev:api": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "db:push": "npm run db:push -w server",
+    "db:seed": "npm run db:seed -w server",
+    "db:use:sqlite": "npm run db:use:sqlite -w server",
+    "db:use:postgres": "npm run db:use:postgres -w server",
+    "rag:reindex": "npm run rag:reindex -w server",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "build": "npm run build -w server && npm run build -w web",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

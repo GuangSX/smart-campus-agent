@@ -1,0 +1,21 @@
+{
+  "name": "smart-campus-agent-root",
+  "version": "1.0.0",
+  "private": true,
+  "description": "智慧校园智能体：代码与依赖都在 apps/，这里只提供根目录快捷命令",
+  "scripts": {
+    "setup": "npm --prefix apps install && npm --prefix apps run db:push && npm --prefix apps run db:seed",
+    "dev": "npm --prefix apps run dev",
+    "dev:api": "npm --prefix apps run dev:api",
+    "dev:web": "npm --prefix apps run dev:web",
+    "build": "npm --prefix apps run build",
+    "typecheck": "npm --prefix apps run typecheck",
+    "db:push": "npm --prefix apps run db:push",
+    "db:seed": "npm --prefix apps run db:seed",
+    "db:use:sqlite": "npm --prefix apps run db:use:sqlite",
+    "db:use:postgres": "npm --prefix apps run db:use:postgres",
+    "rag:reindex": "npm --prefix apps run rag:reindex",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down"
+  }
+}

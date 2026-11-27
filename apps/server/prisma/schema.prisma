@@ -1,0 +1,510 @@
+// Prisma 模板：由 server/scripts/set-db-provider.mjs 生成 schema.prisma。
+// 不要在 schema.prisma 里直接改结构，改这个模板后再执行切换脚本。
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  name         String
+  role         String // admin | teacher | student
+  college      String   @default("")
+  className    String   @default("")
+  studentNo    String?  @unique
+  teacherNo    String?  @unique
+  createdAt    DateTime @default(now())
+
+  conversations  Conversation[]
+  memories       Memory[]
+  runs           Run[]
+  enrollments    Enrollment[]
+  grades         Grade[]
+  studentLeaves  LeaveRequest[] @relation("studentLeaves")
+  reviewedLeaves LeaveRequest[] @relation("reviewedLeaves")
+  tickets        RepairTicket[]
+  audits         Audit[]
+  coursesTaught  Course[]
+  papers         Paper[]
+  plagiarismRecords PlagiarismCheck[]
+  noticeReads    NoticeRead[]
+  venueBookings  VenueBooking[]
+  card           CampusCard?
+  laundryBookings Booking[]
+  paymentOrders  PaymentOrder[]
+  foodOrders     FoodOrder[]
+}
+
+model Course {
+  id          String @id @default(cuid())
+  code        String @unique
+  name        String
+  teacherId   String
+  className   String
+  semester    String
+  weekday     Int
+  startPeriod Int
+  endPeriod   Int
+  location    String
+  credits     Int
+  capacity    Int     @default(60)
+  elective    Boolean @default(false) // true=可选课（选修/开放选课）
+
+  teacher     User         @relation(fields: [teacherId], references: [id])
+  enrollments Enrollment[]
+  grades      Grade[]
+  exams       Exam[]
+  leaves      LeaveRequest[]
+}
+
+model Enrollment {
+  id        String @id @default(cuid())
+  courseId  String
+  studentId String
+  course    Course @relation(fields: [courseId], references: [id])
+  student   User   @relation(fields: [studentId], references: [id])
+
+  @@unique([courseId, studentId])
+}
+
+model Grade {
+  id        String @id @default(cuid())
+  courseId  String
+  studentId String
+  term      String
+  score     Int
+  course    Course @relation(fields: [courseId], references: [id])
+  student   User   @relation(fields: [studentId], references: [id])
+
+  @@unique([courseId, studentId, term])
+}
+
+model LeaveRequest {
+  id            String   @id @default(cuid())
+  number        String   @unique
+  studentId     String
+  courseId      String?
+  type          String // 病假 | 事假 | 公假
+  startDate     String
+  endDate       String
+  reason        String
+  status        String   @default("pending") // pending | approved | rejected
+  reviewerId    String?
+  reviewComment String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  student  User   @relation("studentLeaves", fields: [studentId], references: [id])
+  reviewer User?  @relation("reviewedLeaves", fields: [reviewerId], references: [id])
+  course   Course? @relation(fields: [courseId], references: [id])
+}
+
+model RepairTicket {
+  id             String   @id @default(cuid())
+  number         String   @unique
+  reporterId     String
+  location       String
+  category       String
+  description    String
+  status         String   @default("pending") // pending | processing | resolved
+  handlerComment String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  reporter User @relation(fields: [reporterId], references: [id])
+}
+
+model Knowledge {
+  id        String   @id @default(cuid())
+  title     String
+  category  String
+  content   String
+  embedding String?
+  version   Int      @default(1)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Notice {
+  id          String   @id @default(cuid())
+  title       String
+  category    String
+  content     String
+  targetRole  String   @default("all") // all | student | teacher | admin
+  targetClass String   @default("")    // 定向班级，空=不限制
+  publisher   String   @default("教务处")
+  publishedAt DateTime @default(now())
+
+  reads NoticeRead[]
+}
+
+model NoticeRead {
+  id       String   @id @default(cuid())
+  noticeId String
+  userId   String
+  readAt   DateTime @default(now())
+
+  notice Notice @relation(fields: [noticeId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([noticeId, userId])
+}
+
+model Exam {
+  id        String   @id @default(cuid())
+  courseId  String
+  name      String   // 期末考试 / 期中考试 / 补考
+  examDate  DateTime
+  startTime String   // "09:00"
+  endTime   String   // "11:00"
+  room      String
+  semester  String
+  createdAt DateTime @default(now())
+
+  course Course @relation(fields: [courseId], references: [id])
+}
+
+model Venue {
+  id       String  @id @default(cuid())
+  name     String  // 例如：3号教学楼 201
+  type     String  // classroom | study | sports | meeting
+  capacity Int     @default(30)
+  location String  @default("")
+  openFrom String  @default("08:00")
+  openTo   String  @default("22:00")
+  enabled  Boolean @default(true)
+
+  bookings VenueBooking[]
+}
+
+model VenueBooking {
+  id         String   @id @default(cuid())
+  venueId    String
+  userId     String
+  date       String   // YYYY-MM-DD
+  startTime  String   // "14:00"
+  endTime    String   // "16:00"
+  purpose    String   @default("")
+  status     String   @default("active") // active | cancelled
+  createdAt  DateTime @default(now())
+
+  venue Venue @relation(fields: [venueId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+}
+
+model Memory {
+  id        String   @id @default(cuid())
+  userId    String
+  key       String
+  value     String
+  source    String   @default("user") // user | compress
+  expiresAt DateTime?
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, key])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String   @default("新会话")
+  busy      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id])
+  messages Message[]
+  runs     Run[]
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+}
+
+model Run {
+  id              String   @id @default(cuid())
+  userId          String
+  conversationId  String
+  input           String
+  output          String   @default("")
+  status          String   @default("running") // running | completed | failed | cancelled | waiting_confirm
+  model           String
+  provider        String   @default("deepseek") // deepseek | ollama | demo
+  routeReason     String   @default("")
+  tokenUsage      Int      @default(0)
+  durationMs      Int      @default(0)
+  cancelRequested Boolean  @default(false)
+  pendingConfirm  String   @default("") @db.Text // 待确认的高风险操作快照（JSON：messages + 剩余工具调用）
+  retryOf         String?
+  requestId       String
+  createdAt       DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id])
+  conversation Conversation  @relation(fields: [conversationId], references: [id])
+  steps        Step[]
+
+  @@unique([userId, requestId])
+}
+
+model Step {
+  id         String   @id @default(cuid())
+  runId      String
+  phase      String // plan | tool | check | review
+  tool       String?
+  detail     String
+  durationMs Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  run Run @relation(fields: [runId], references: [id])
+}
+
+model ToolPolicy {
+  name    String  @id
+  enabled Boolean @default(true)
+}
+
+model EvalCase {
+  id               String   @id @default(cuid())
+  name             String   @default("")
+  input            String
+  expectedTool     String
+  expectedKeywords String   @default("") // 逗号分隔，全部命中才算通过
+  category         String
+  role             String   @default("student") // 用哪个角色身份执行
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  results EvalResult[]
+}
+
+model EvalRun {
+  id            String   @id @default(cuid())
+  mode          String   @default("llm") // llm（全链路）| rule（规则快检）
+  status        String   @default("running") // running | completed | failed
+  total         Int      @default(0)
+  passed        Int      @default(0)
+  failed        Int      @default(0)
+  accuracy      Float    @default(0) // 通过率 0~100
+  avgDurationMs Int      @default(0)
+  errorMessage  String   @default("")
+  triggeredBy   String   @default("")
+  createdAt     DateTime @default(now())
+
+  results EvalResult[]
+}
+
+model EvalResult {
+  id               String   @id @default(cuid())
+  evalRunId        String
+  caseId           String?
+  caseName         String   @default("")
+  input            String
+  category         String   @default("")
+  expectedTool     String   @default("")
+  expectedKeywords String   @default("")
+  actualTools      String   @default("") // 逗号分隔
+  output           String   @default("") @db.Text
+  passed           Boolean  @default(false)
+  reason           String   @default("")
+  durationMs       Int      @default(0)
+
+  evalRun  EvalRun   @relation(fields: [evalRunId], references: [id])
+  evalCase EvalCase? @relation(fields: [caseId], references: [id])
+}
+
+model Audit {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  target    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Paper {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  author      String   @default("")
+  filename    String
+  filePath    String
+  fileSize    Int      @default(0)
+  wordCount   Int      @default(0)
+  summary     String   @default("")
+  chunks      Int      @default(0)
+  embedding   String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User            @relation(fields: [userId], references: [id])
+  records PlagiarismCheck[]
+}
+
+model PlagiarismCheck {
+  id              String   @id @default(cuid())
+  paperId         String
+  userId          String
+  status          String   @default("pending") // pending | processing | done | failed
+  overallScore    Float    @default(0) // 1 - 平均重复率，越高越好
+  duplicateRate   Float    @default(0) // 0~1
+  topMatches      String   @default("") @db.Text // JSON 数组
+  highlightRanges String   @default("") @db.Text // JSON 数组
+  errorMessage    String   @default("")
+  durationMs      Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  paper Paper @relation(fields: [paperId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+}
+
+// ---------- 校园卡 / 支付 / 洗衣房 ----------
+
+model CampusCard {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  balanceCents Int      @default(0)
+  status       String   @default("ACTIVE") // ACTIVE | FROZEN
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User              @relation(fields: [userId], references: [id])
+  transactions CardTransaction[]
+}
+
+model CardTransaction {
+  id           String   @id @default(cuid())
+  cardId       String
+  amountCents  Int
+  type         String // RECHARGE | CONSUME | REFUND
+  memo         String   @default("")
+  balanceAfter Int
+  createdAt    DateTime @default(now())
+
+  card CampusCard @relation(fields: [cardId], references: [id])
+}
+
+model LaundryRoom {
+  id       String           @id @default(cuid())
+  name     String
+  building String           @default("")
+  machines LaundryMachine[]
+}
+
+model LaundryMachine {
+  id         String    @id @default(cuid())
+  roomId     String
+  code       String    @unique
+  type       String    @default("washer") // washer | dryer
+  priceCents Int       @default(300)
+  status     String    @default("IDLE") // IDLE | MAINTENANCE
+  room       LaundryRoom @relation(fields: [roomId], references: [id])
+  bookings   Booking[]
+}
+
+model Booking {
+  id         String   @id @default(cuid())
+  machineId  String
+  userId     String
+  date       String // YYYY-MM-DD
+  startHour  Int
+  endHour    Int
+  priceCents Int
+  status     String   @default("ACTIVE") // ACTIVE | CANCELLED
+  createdAt  DateTime @default(now())
+
+  machine LaundryMachine @relation(fields: [machineId], references: [id])
+  user    User           @relation(fields: [userId], references: [id])
+
+  @@unique([machineId, date, startHour])
+}
+
+model PaymentOrder {
+  id          String    @id @default(cuid())
+  orderNo     String    @unique
+  userId      String
+  amountCents Int
+  subject     String    @default("校园卡充值")
+  status      String    @default("PENDING") // PENDING | PAID | CANCELLED
+  channel     String    @default("MOCK")
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model FoodMerchant {
+  id        String        @id @default(cuid())
+  name      String
+  location  String        @default("")
+  openHour  Int           @default(7)
+  closeHour Int           @default(21)
+  status    String        @default("OPEN") // OPEN | CLOSED
+  createdAt DateTime      @default(now())
+
+  dishes FoodDish[]
+  orders FoodOrder[]
+}
+
+model FoodDish {
+  id         String   @id @default(cuid())
+  merchantId String
+  name       String
+  priceCents Int
+  category   String   @default("主食") // 早餐 | 主食 | 小吃 | 饮品
+  stock      Int      @default(100)
+  available  Boolean  @default(true)
+  tags       String   @default("")
+  createdAt  DateTime @default(now())
+
+  merchant   FoodMerchant    @relation(fields: [merchantId], references: [id])
+  orderItems FoodOrderItem[]
+}
+
+model FoodOrder {
+  id           String   @id @default(cuid())
+  orderNo      String   @unique
+  userId       String
+  merchantId   String
+  totalCents   Int
+  deliveryMode String   @default("PICKUP") // PICKUP | DELIVERY
+  address      String   @default("")
+  remark       String   @default("")
+  pickupCode   String   @default("")
+  etaMinutes   Int      @default(20)
+  status       String   @default("PREPARING") // PREPARING | READY | DELIVERING | COMPLETED | CANCELLED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user     User            @relation(fields: [userId], references: [id])
+  merchant FoodMerchant    @relation(fields: [merchantId], references: [id])
+  items    FoodOrderItem[]
+}
+
+model FoodOrderItem {
+  id         String @id @default(cuid())
+  orderId    String
+  dishId     String
+  name       String
+  priceCents Int
+  quantity   Int
+
+  order FoodOrder @relation(fields: [orderId], references: [id])
+  dish  FoodDish  @relation(fields: [dishId], references: [id])
+}
